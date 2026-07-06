@@ -1,57 +1,98 @@
 const express = require('express');
-
+const database = require('./config/database');
+const User = require('./models/user');
+const user = require('./models/user');
 const app = express();
 
-// multiple request handler
-app.use("/handler", 
-    (req, res, next) =>{
-        res.send("1st handler called")
-        // next()
-    },
-    (req, res) =>{
-        res.send("2nd handler called")
+// middleware to read the json from the enduser
+app.use(express.json())
+
+app.post("/signup", async (req, res) => {
+
+    //requesst body should be sending from the user
+    console.log(req.body)
+    // instance of an user model
+    const user = new User(req.body);
+
+    try{
+        await user.save()
+        res.send("User created successfully")
     }
-)
-
-
-// HTTP GET
-app.get("/user", (req, res)=> {
-    // '/user?something' => req.query
-    // '/user/:id' => req.params
-    res.send({firstname: 'Karthi', lastname: 'S'})
+    catch (err) {
+        res.status(400).send("error creating the user..." + err.message)
+    }
 })
 
-// HTTP Post
-app.post("/user", (req, res)=> {
-    console.log(req.body);
-    // saving data to DB
-    res.send("Data saved successfully")
+// GET user by emailID
+app.get("/user", async (req, res) => {
+    const emailId = req.body.emailId
+    const users = await User.find({emailId});
+    if(!users.length) {
+       res.status(404).send("User not found")
+    }
+    else{
+        res.send(users)
+    }
     
 })
 
-// routes
-// '/abc' - ab?c - b is optional, localhost:3000/ac works
-// ab+c - ab*cd - we can add n number of letters after b  - /abbsskdsjhdshdjsc
-// a(bc)?d - bc is optional
-
-
-
-// with route
-app.use("/test", (req, res)=>{
-    res.send("from the test route")
+// Delete user
+app.delete("/user", async (req, res) => {
+    const userId = req.body.userId;
+    try{
+        const user =await  User.findByIdAndDelete(userId);
+        res.send("User deleted successfully")
+    }
+     catch (err){
+      res.send("Something went wrong")
+   }
 })
 
-// request handler
-app.use((req, res)=>{
-    res.send("hello from server")
+// Update user
+app.patch("/user", async (req, res) => {
+    const userId = req.body.userId;
+    const data = req.body;
+    try{
+        const user = await  User.findByIdAndUpdate(userId, data);
+        res.send("User updated successfully")
+    }
+     catch (err){
+      res.send("Something went wrong")
+   }
 })
 
-// wildcard route should always written at the end
-app.use("/", (req, res) => {
-    res.send("wildcard route, it will match will all the path")
+// find by email and update
+app.patch("/updatebyfilterUser", async(req, res) => {
+    const emailId = req.body.emailId;
+    const data = req.body;
+    try{
+        const user = await  User.findOneAndUpdate({emailId}, data);
+        res.send("User updated successfully by emailid")
+    }
+     catch (err){
+      res.send("Something went wrong")
+   }
+
 })
 
 
-app.listen(3000, ()=>{
-    console.log("server is successfully listening on port no 3000......")
+// GET all the users
+app.get("/feed", async (req, res) => {
+   const emailId = req.body.emailId;
+   try{
+       const users = await User.find();
+       res.send(users)
+   }
+   catch (err){
+      res.send("Something went wrong")
+   }
+})
+
+database().then(()=> {
+    console.log("Connection established successfully");
+    app.listen(7777, ()=>{
+    console.log("server is successfully listening on port no 7777......")
+})
+}).catch((err)=> {
+    console.log("Error with connecting the database")
 })
